@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>릴타공 습관챌린지</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE: 친근하고 신나는 챌린지 제출함, 신디 말투
+   IDEA: 강의 슬라이드와 같은 네이비+노랑 카드, 제출하면 도장 찍히는 출석부
+   PICTURE: 이번 주 진행 막대와 성공 배지가 주인공
+   COLOUR and TYPE: 네이비 #1F3E8C, 노랑 #F5DF4D, 흰 카드, 검정 테두리 / Pretendard
+   LAYOUT: 한 열, 폰 우선, 상단 탭 3개 */
+:root{--navy:#1F3E8C;--yel:#F5DF4D;--ink:#1A1A1A;--bg:#EEF0F3;--card:#fff;--muted:#5B6270;--line:#1A1A1A;--ok:#1F8A4C;--err:#D3342A}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+header{background:var(--navy);color:#fff;border:1.5px solid var(--line);border-radius:14px;padding:22px 20px 20px;position:relative;margin-top:14px}
+.tag{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--yel);color:var(--ink);border:1.5px solid var(--line);font-size:12px;font-weight:700;padding:2px 12px;white-space:nowrap}
+h1{margin:6px 0 4px;font-size:30px;line-height:1.15;letter-spacing:-.02em}
+header p{margin:0;opacity:.85;font-size:15px}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}
+.tabs button{font:inherit;font-weight:700;font-size:15px;min-height:48px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--yel);box-shadow:0 3px 0 var(--line)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 3px 0 rgba(0,0,0,.08)}
+.card h2{margin:0 0 4px;font-size:21px}
+.card .sub{margin:0 0 16px;color:var(--muted);font-size:14px}
+label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+label small{font-weight:400;color:var(--muted)}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid #C9CED6;border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--yel);outline-offset:1px;border-color:var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.checks{display:grid;gap:8px;margin-top:4px}
+.checks label{display:flex;gap:10px;align-items:center;font-weight:500;margin:0;padding:10px 12px;border:1.5px solid #DADDE3;border-radius:10px;cursor:pointer}
+.checks input{width:20px;height:20px;flex:none;accent-color:var(--navy)}
+.checks label:has(input:checked){background:#FFF8CC;border-color:var(--line)}
+.submit{width:100%;margin-top:20px;min-height:54px;font:inherit;font-size:17px;font-weight:800;background:var(--navy);color:#fff;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;box-shadow:0 3px 0 var(--line)}
+.submit:disabled{opacity:.6;cursor:wait}
+.msg{margin-top:14px;padding:14px 16px;border-radius:12px;border:1.5px solid var(--line);font-weight:700;display:none}
+.msg.show{display:block}
+.msg.ok{background:#E8F6EE}.msg.err{background:#FDECEA;color:var(--err)}
+.msg .bar{margin-top:10px}
+.bar{height:14px;border:1.5px solid var(--line);border-radius:99px;background:#fff;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--navy);transition:width .5s}
+.bar.done i{background:var(--yel)}
+.weeks{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.weeks button{font:inherit;font-weight:700;font-size:14px;min-height:40px;padding:0 14px;border:1.5px solid var(--line);border-radius:99px;background:#fff;cursor:pointer}
+.weeks button[aria-pressed=true]{background:var(--navy);color:#fff}
+.summary{display:flex;gap:10px;margin-bottom:14px}
+.summary div{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#F7F8FA}
+.summary b{display:block;font-size:26px;line-height:1.1}
+.summary span{font-size:13px;color:var(--muted)}
+.people{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.people li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:12px 14px;border:1.5px solid #DADDE3;border-radius:12px}
+.people li.win{border-color:var(--line);background:#FFFBE0}
+.people .name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.people .meta{font-size:13px;color:var(--muted);white-space:nowrap}
+.people .bar{grid-column:1/-1;height:10px}
+.badge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;border:1.5px solid var(--line);background:var(--yel);margin-left:6px;vertical-align:1px}
+.empty,.note{color:var(--muted);font-size:14px;text-align:center;padding:18px 6px}
+.demo{background:#FFF8CC;border:1.5px dashed var(--line);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px;display:none}
+.rank-h{font-size:17px;margin:18px 0 10px;display:flex;align-items:baseline;gap:8px}
+.rank-h small{font-size:13px;font-weight:500;color:var(--muted)}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rank li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid #DADDE3;border-radius:12px}
+.rank li.top{border-color:var(--line);background:#FFFBE0}
+.rank .no{font-weight:800;font-size:18px;text-align:center}
+.rank .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .ct{font-weight:800;color:var(--navy);white-space:nowrap}
+footer{text-align:center;color:var(--muted);font-size:13px;margin-top:24px}
+footer a{color:var(--navy);font-weight:700}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media(max-width:420px){h1{font-size:26px}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="tag">인스타 릴스로 월급벌기</span>
+    <h1>릴타공 습관챌린지</h1>
+    <p>매주 릴스 3개 올리면 그 주는 성공! 🎉</p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="t-reels" aria-selected="true" data-tab="reels">릴스 제출</button>
+    <button role="tab" id="t-status" aria-selected="false" data-tab="status">제출 현황</button>
+  </nav>
+
+  <div class="demo" id="demo">지금은 미리보기 모드예요. 구글 시트를 연결하기 전이라 제출 내용이 저장되지 않고, 현황은 예시 데이터예요.</div>
+
+  <section class="card" id="p-reels" role="tabpanel">
+    <h2>릴스 제출</h2>
+    <p class="sub">올린 릴스 링크를 하나씩 제출해주세요</p>
+    <form id="f-reels" novalidate>
+      <div class="row">
+        <div><label for="r-pick">닉네임</label><select id="r-pick" class="pick" data-for="r-nick"><option value="">불러오는 중…</option></select><input id="r-nick" name="nick" autocomplete="nickname" placeholder="닉네임 직접 입력" hidden style="margin-top:8px"></div>
+        <div><label for="r-insta">인스타 아이디</label><input id="r-insta" name="insta" placeholder="@아이디" autocapitalize="off" required></div>
+      </div>
+      <label for="r-week">주차</label>
+      <select id="r-week" name="week" required></select>
+      <label for="r-link">릴스 링크</label>
+      <input id="r-link" name="link" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/..." autocapitalize="off" required>
+      <label for="r-hook">첫 문장(훅) <small>선택</small></label>
+      <input id="r-hook" name="hook" placeholder="예: 미국 입국심사에서 벌금 200달러 낼 수도 있어요">
+      <label>기획 체크리스트 셀프 체크 <small>해당하는 것 모두</small></label>
+      <div class="checks" id="checks"></div>
+      <label for="r-ask">피드백 받고 싶은 점 <small>선택</small></label>
+      <textarea id="r-ask" name="ask" placeholder="예: 첫 3초에서 이탈이 많아요"></textarea>
+      <button class="submit" type="submit">릴스 제출하기</button>
+      <div class="msg" id="m-reels" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+
+  <section class="card" id="p-status" role="tabpanel" hidden>
+    <h2>제출 현황</h2>
+    <p class="sub">누가 몇 개 올렸는지 보여줘요</p>
+    <div class="weeks" id="wk"></div>
+    <div class="summary">
+      <div><b id="s-win">-</b><span id="s-wl">이번 주 성공</span></div>
+      <div><b id="s-all">-</b><span>참여 중</span></div>
+    </div>
+    <h3 class="rank-h">🏆 전체 랭킹 TOP 10 <small>4주 누적 릴스</small></h3>
+    <ol class="rank" id="rank"></ol>
+    <h3 class="rank-h" id="wk-h">주차별 현황</h3>
+    <ul class="people" id="people"><li class="note" style="display:block;border:0">불러오는 중…</li></ul>
+  </section>
+
+  <footer>만든 사람 · <a href="https://www.instagram.com/cindy_travelus/">@cindy_travelus</a></footer>
+</div>
+
+<script>
+{
+  // ▼ 구글 Apps Script 배포 후 받은 웹 앱 URL을 따옴표 안에 붙여넣기
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwbjG70kQqrnGGoi8xrp7jGvWLuPQboj1PjeznbSGsfAHI-JuQNkQuxnmPLjk2b7MUQ/exec';
+  // ▼ 3기 1주차 시작일 (이 날짜 기준으로 주차가 자동 선택돼요)
+  const START_DATE = '2026-12-07';
+  const WEEKS = 4, GOAL = 3;
+
+  const CHECKS = ['공감대가 형성될까?','사람들이 궁금해할까?','가장 중요한 포인트가 분명할까?','저장·공유하고 싶을까?','나만 말할 수 있는 이야기일까?','보고 나서 행동하게 만들까?'];
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const DEMO = !SCRIPT_URL;
+  const STATUS_URL = () => SCRIPT_URL + '?track=habit&t=' + Date.now();
+  const SAMPLE_NAMES = () => ({ok:true, people:[{nick:'하늘',member:true},{nick:'보라',member:true},{nick:'민트',member:true}]});
+  if (DEMO) $('#demo').style.display = 'block';
+
+  const curWeek = (() => {
+    const d = Math.floor((Date.now() - new Date(START_DATE + 'T00:00:00+09:00')) / 864e5);
+    return Math.min(WEEKS, Math.max(1, Math.floor(d / 7) + 1));
+  })();
+  const opts = Array.from({length: WEEKS}, (_, i) => `<option value="${i+1}"${i+1===curWeek?' selected':''}>${i+1}주차</option>`).join('');
+  $('#r-week').innerHTML = opts;
+  $('#checks').innerHTML = CHECKS.map((c, i) => `<label><input type="checkbox" value="${i+1}. ${esc(c)}">${i+1}. ${esc(c)}</label>`).join('');
+
+  // 명단에서 닉네임 고르기
+  const OTHER = '__other__';
+  function fillPicks(names){
+    document.querySelectorAll('.pick').forEach(sel => {
+      const saved = store.get('rtg-nick');
+      sel.innerHTML = '<option value="">닉네임을 골라주세요</option>' + names.map(n => `<option>${esc(n)}</option>`).join('') + `<option value="${OTHER}">목록에 없어요 (직접 입력)</option>`;
+      const inp = document.getElementById(sel.dataset.for);
+      if (saved && names.includes(saved)) { sel.value = saved; inp.value = saved; }
+      else if (saved) { sel.value = OTHER; inp.hidden = false; inp.value = saved; }
+      else if (!names.length) { sel.value = OTHER; inp.hidden = false; }
+    });
+  }
+  document.querySelectorAll('.pick').forEach(sel => sel.addEventListener('change', () => {
+    const inp = document.getElementById(sel.dataset.for);
+    inp.hidden = sel.value !== OTHER; inp.value = sel.value === OTHER ? '' : sel.value;
+    if (sel.value === OTHER) inp.focus();
+  }));
+  async function loadNames(){
+    try {
+      const r = DEMO ? SAMPLE_NAMES() : await (await fetch(STATUS_URL())).json();
+      if (r.ok) { if (!DEMO) data = r; fillPicks(r.people.filter(p => p.member || !r.people.some(q => q.member)).map(p => p.nick).sort((a, b) => a.localeCompare(b, 'ko'))); }
+    } catch (e) { fillPicks([]); }
+  }
+
+  // 닉네임·아이디 기억하기
+  const store = {get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  $('#r-insta').value = store.get('rtg-insta');
+
+  // 탭
+  const tabs = document.querySelectorAll('.tabs button');
+  function show(name){
+    tabs.forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    ['reels','status'].forEach(n => { $('#p-'+n).hidden = n !== name; });
+    if (name === 'status') loadStatus();
+    try { history.replaceState(null, '', '#' + name); } catch(e) {}
+  }
+  tabs.forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+
+  function say(el, type, html){ el.className = 'msg show ' + type; el.innerHTML = html; }
+  function barHTML(n){ const p = Math.min(100, Math.round(n / GOAL * 100)); return `<div class="bar${n>=GOAL?' done':''}"><i style="width:${p}%"></i></div>`; }
+
+  async function send(data){
+    if (DEMO) { await new Promise(r => setTimeout(r, 500)); return data.type === 'reels' ? {ok:true, week:+data.week, count:2, goal:GOAL} : {ok:true, week:+data.week}; }
+    const res = await fetch(SCRIPT_URL, {method:'POST', body: JSON.stringify(data)});
+    return res.json();
+  }
+
+  function bind(form, type, msg){
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = new FormData(form), d = Object.fromEntries(f.entries());
+      d.type = type; d.track = 'habit';
+      if (type === 'reels') d.checks = [...form.querySelectorAll('#checks input:checked')].map(c => c.value);
+      d.nick = (d.nick || '').trim();
+      if (!d.nick) return say(msg, 'err', '닉네임을 골라주세요');
+      if (!d.insta.trim()) return say(msg, 'err', '인스타 아이디를 입력해주세요');
+      if (type === 'reels' && !/^https:\/\/(www\.)?instagram\.com\/(reel|reels|p)\//i.test(d.link.trim())) return say(msg, 'err', '인스타그램 릴스 링크를 넣어주세요 (https://www.instagram.com/reel/...)');
+      if (type === 'hw' && !d.text.trim() && !d.link.trim()) return say(msg, 'err', '숙제 내용이나 링크를 입력해주세요');
+      const btn = form.querySelector('.submit'); btn.disabled = true; btn.textContent = '제출 중…';
+      try {
+        const r = await send(d);
+        if (!r.ok) { say(msg, 'err', esc(r.error || '제출하지 못했어요')); return; }
+        store.set('rtg-nick', d.nick.trim()); store.set('rtg-insta', d.insta.trim());
+        $('#r-insta').value = d.insta.trim();
+        if (type === 'reels') {
+          const left = Math.max(0, r.goal - r.count);
+          say(msg, 'ok', (left ? `✅ 제출 완료! ${r.week}주차 ${r.count}/${r.goal} · ${left}개 남았어요` : `🎉 ${r.week}주차 성공! 이번 주 ${r.count}개 제출`) + barHTML(r.count));
+          form.querySelector('#r-link').value = ''; form.querySelector('#r-hook').value = ''; form.querySelector('#r-ask').value = '';
+          form.querySelectorAll('#checks input').forEach(c => { c.checked = false; });
+        } else {
+          say(msg, 'ok', `✅ ${r.week}주차 숙제 제출 완료! 수고했어요`);
+          form.querySelector('#h-text').value = ''; form.querySelector('#h-link').value = '';
+        }
+      } catch (err) {
+        say(msg, 'err', '연결이 잠깐 끊겼어요. 잠시 후 다시 눌러주세요');
+      } finally { btn.disabled = false; btn.textContent = type === 'reels' ? '릴스 제출하기' : '숙제 제출하기'; }
+    });
+  }
+  bind($('#f-reels'), 'reels', $('#m-reels'));
+
+  // 현황
+  let data = null, week = curWeek;
+  $('#wk').innerHTML = Array.from({length: WEEKS}, (_, i) => `<button type="button" data-w="${i+1}">${i+1}주차</button>`).join('');
+  $('#wk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; week = +b.dataset.w; render(); });
+
+  const SAMPLE = {ok:true, goal:3, people:[
+    {nick:'하늘', reels:[3,1,0,0], hw:[true,false,false,false]},
+    {nick:'보라', reels:[2,0,0,0], hw:[true,false,false,false]},
+    {nick:'민트', reels:[4,2,0,0], hw:[true,true,false,false]},
+    {nick:'럭키', reels:[1,0,0,0], hw:[false,false,false,false]}]};
+
+  async function loadStatus(){
+    if (DEMO) { data = SAMPLE; return render(); }
+    const timer = setTimeout(() => { if (!data) $('#people').innerHTML = '<li class="note" style="display:block;border:0">현황을 아직 못 불러왔어요. 잠시 후 다시 열어주세요</li>'; }, 10000);
+    try { const r = await (await fetch(STATUS_URL())).json(); if (r.ok) { data = r; render(); } }
+    catch (e) { $('#people').innerHTML = '<li class="note" style="display:block;border:0">현황을 불러오지 못했어요</li>'; }
+    finally { clearTimeout(timer); }
+  }
+  function renderRank(){
+    const medal = ['🥇','🥈','🥉'];
+    const all = data.people.map(p => ({nick:p.nick, total:p.reels.reduce((s,n)=>s+n,0)})).filter(p => p.total > 0)
+      .sort((a, b) => b.total - a.total || a.nick.localeCompare(b.nick, 'ko'));
+    let rank = 0, prev = -1;
+    const rows = all.map((p, i) => { if (p.total !== prev) { rank = i + 1; prev = p.total; } return {...p, rank}; }).filter(p => p.rank <= 10);
+    $('#rank').innerHTML = rows.length ? rows.map(p => `<li class="${p.rank<=3?'top':''}"><span class="no">${p.rank<=3?medal[p.rank-1]:p.rank}</span><span class="nm">${esc(p.nick)}</span><span class="ct">${p.total}개</span></li>`).join('')
+      : '<li class="empty" style="display:block;border:0">아직 랭킹이 없어요</li>';
+  }
+  function render(){
+    document.querySelectorAll('#wk button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.w === week)));
+    if (!data) return;
+    renderRank(); $('#wk-h').textContent = week + '주차 현황';
+    const i = week - 1;
+    const list = data.people.slice()
+      .sort((a, b) => b.reels[i] - a.reels[i] || a.nick.localeCompare(b.nick, 'ko'));
+    const wins = list.filter(p => p.reels[i] >= GOAL).length;
+    $('#s-win').textContent = wins + '명'; $('#s-wl').textContent = week + '주차 성공'; $('#s-all').textContent = list.length + '명';
+    if (!list.length) { $('#people').innerHTML = '<li class="empty" style="display:block;border:0">아직 제출이 없어요. 첫 번째 주인공이 되어주세요!</li>'; return; }
+    $('#people').innerHTML = list.map(p => {
+      const n = p.reels[i], win = n >= GOAL;
+      return `<li class="${win?'win':''}"><span class="name">${esc(p.nick)}${win?'<span class="badge">성공</span>':''}</span>
+        <span class="meta">릴스 ${n}/${GOAL}</span>${barHTML(n)}</li>`;
+    }).join('');
+  }
+
+  loadNames();
+  const start = (location.hash || '').slice(1);
+  if (['reels','status'].includes(start)) show(start);
+}
+</script>
+</body>
+</html>
