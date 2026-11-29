@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>릴타공 관리자</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE: 신디 전용 운영 대시보드, 차분하고 한눈에
+   IDEA: 출석부 + 채점표. 주차별 칸에 도장이 찍히는 표
+   PICTURE: 참가자 × 1~4주차 진행표가 주인공
+   COLOUR and TYPE: 네이비 #1F3E8C, 노랑 #F5DF4D, 흰 카드 / Pretendard
+   LAYOUT: 상단 잠금 → 반 선택 → 탭(현황/릴스/숙제/관리) */
+:root{--navy:#1F3E8C;--yel:#F5DF4D;--ink:#1A1A1A;--bg:#EEF0F3;--muted:#5B6270;--line:#1A1A1A;--soft:#F7F8FA;--err:#D3342A;--ok:#1F8A4C}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+header{background:var(--navy);color:#fff;border:1.5px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:24px;letter-spacing:-.02em}
+header .tag{background:var(--yel);color:var(--ink);border:1.5px solid var(--line);font-size:12px;font-weight:700;padding:2px 10px;margin-right:8px;vertical-align:3px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{font:inherit;font-weight:700;border:0;background:#fff;color:var(--ink);padding:0 16px;min-height:42px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--yel)}
+.card{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:18px;margin-top:14px}
+.lock{max-width:380px;margin:60px auto}
+.lock h2{margin:0 0 6px;font-size:20px}
+input,select,textarea{font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid #C9CED6;border-radius:10px;background:#fff;color:var(--ink);width:100%}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+.btn{font:inherit;font-weight:800;min-height:44px;padding:0 18px;border:1.5px solid var(--line);border-radius:10px;background:var(--navy);color:#fff;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--ink)}
+.btn.danger{background:var(--err)}
+.btn.sm{min-height:34px;padding:0 10px;font-size:13px;font-weight:700}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.tabs button{font:inherit;font-weight:700;min-height:42px;padding:0 16px;border:1.5px solid var(--line);border-radius:99px;background:#fff;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--navy);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.stats div{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
+.stats b{display:block;font-size:28px;line-height:1.1}
+.stats span{font-size:13px;color:var(--muted)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #E3E6EB;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap;background:var(--soft)}
+td.c{text-align:center}
+.cell{display:inline-block;min-width:44px;padding:3px 8px;border-radius:99px;font-weight:800;font-size:13px;text-align:center;border:1.5px solid #DADDE3;color:var(--muted)}
+.cell.win{background:var(--yel);border-color:var(--line);color:var(--ink)}
+.cell.some{background:#E8EEFB;border-color:#B9C6EA;color:var(--navy)}
+.hw{font-size:12px;margin-left:4px}
+.nowrap{white-space:nowrap}
+.clip{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+a{color:var(--navy);font-weight:700}
+.msg{margin-top:10px;font-weight:700;font-size:14px}
+.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+.empty{color:var(--muted);text-align:center;padding:24px}
+.note{color:var(--muted);font-size:13px}
+.danger-zone{border-color:var(--err)}
+[hidden]{display:none!important}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="card lock" id="lock">
+    <h2>🔒 릴타공 관리자</h2>
+    <p class="note">신디 전용 페이지예요. 비밀번호를 입력해주세요.</p>
+    <form id="f-lock" class="row" style="margin-top:12px">
+      <input id="key" type="password" autocomplete="current-password" placeholder="비밀번호" style="flex:1">
+      <button class="btn" type="submit">들어가기</button>
+    </form>
+    <div class="msg" id="m-lock" role="status"></div>
+  </section>
+
+  <div id="app" hidden>
+    <header>
+      <h1><span class="tag">관리자</span>릴타공 운영판</h1>
+      <div class="row">
+        <div class="seg" id="track">
+          <button type="button" data-t="lecture" aria-pressed="true">피드백반</button>
+          <button type="button" data-t="habit" aria-pressed="false">습관챌린지</button>
+        </div>
+        <button class="btn ghost sm" id="reload" type="button">새로고침</button>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div><b id="st-people">-</b><span>참가자</span></div>
+      <div><b id="st-win">-</b><span id="st-win-l">이번 주 성공</span></div>
+      <div><b id="st-reels">-</b><span>전체 릴스 제출</span></div>
+      <div><b id="st-hw">-</b><span id="st-hw-l">이번 주 숙제 제출</span></div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-p="board" aria-selected="true">참가자 현황</button>
+      <button role="tab" data-p="reels" aria-selected="false">릴스 기록</button>
+      <button role="tab" data-p="hw" aria-selected="false" id="tab-hw">숙제 기록</button>
+      <button role="tab" data-p="manage" aria-selected="false">참가자·초기화</button>
+    </nav>
+
+    <section class="card" id="p-board">
+      <div class="row" style="justify-content:space-between">
+        <strong>주차별 진행표</strong>
+        <span class="note">노란 칸 = 그 주 릴스 3개 이상 성공 · 📝 = 숙제 제출</span>
+      </div>
+      <div class="scroll" style="margin-top:10px"><table id="t-board"></table></div>
+    </section>
+
+    <section class="card" id="p-reels" hidden>
+      <div class="row" style="justify-content:space-between">
+        <strong>릴스 제출 기록</strong>
+        <select id="f-week" style="width:auto"><option value="">전체 주차</option><option>1</option><option>2</option><option>3</option><option>4</option></select>
+      </div>
+      <div class="scroll" style="margin-top:10px"><table id="t-reels"></table></div>
+    </section>
+
+    <section class="card" id="p-hw" hidden>
+      <strong>숙제 제출 기록</strong>
+      <div class="scroll" style="margin-top:10px"><table id="t-hw"></table></div>
+    </section>
+
+    <section id="p-manage" hidden>
+      <div class="card">
+        <strong>참가자 등록</strong>
+        <p class="note">명단에 넣어두면 아직 제출하지 않은 사람도 현황에 0개로 보여요. 시트의 "참가자" 탭에 직접 붙여넣어도 돼요.</p>
+        <form id="f-add" class="row">
+          <input id="a-nick" placeholder="닉네임" style="flex:1 1 160px">
+          <input id="a-insta" placeholder="@인스타아이디 (선택)" autocapitalize="off" style="flex:1 1 160px">
+          <button class="btn" type="submit">추가</button>
+        </form>
+        <div class="msg" id="m-add" role="status"></div>
+        <div class="scroll" style="margin-top:10px"><table id="t-roster"></table></div>
+      </div>
+      <div class="card danger-zone">
+        <strong>새 기수 시작 · 초기화</strong>
+        <p class="note">지금 선택한 반(<span id="rs-label"></span>)의 제출 기록을 "백업" 탭으로 옮기고 비워요. 수강생 사이트 현황도 0부터 시작해요. 참가자 명단은 그대로 남아요.</p>
+        <form id="f-reset" class="row">
+          <input id="rs-confirm" placeholder="확인을 위해 '초기화'라고 입력" style="flex:1 1 220px">
+          <button class="btn danger" type="submit">초기화하기</button>
+        </form>
+        <div class="msg" id="m-reset" role="status"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+{
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwbjG70kQqrnGGoi8xrp7jGvWLuPQboj1PjeznbSGsfAHI-JuQNkQuxnmPLjk2b7MUQ/exec';
+  const START_DATE = '2026-12-07', WEEKS = 4, GOAL = 3;
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const link = u => /^https:\/\//i.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">열기</a>` : esc(u);
+  const ss = {get(k){try{return sessionStorage.getItem(k)||''}catch(e){return ''}}, set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+  const curWeek = (() => { const d = Math.floor((Date.now() - new Date(START_DATE + 'T00:00:00+09:00')) / 864e5); return Math.min(WEEKS, Math.max(1, Math.floor(d / 7) + 1)); })();
+  const fmt = iso => { const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleString('ko-KR', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'}); };
+  const normId = v => String(v||'').trim().replace(/^@+/,'').toLowerCase();
+  const nkey = v => String(v||'').replace(/\s+/g,'').toLowerCase();
+
+  let key = ss.get('rtg-admin'), track = 'lecture', data = null, panel = 'board';
+
+  async function api(body){
+    const r = await fetch(SCRIPT_URL, {method:'POST', body: JSON.stringify(Object.assign({admin:true, key, track}, body))});
+    return r.json();
+  }
+  function say(el, type, text){ el.className = 'msg ' + type; el.textContent = text; }
+
+  async function load(){
+    $('#reload').textContent = '불러오는 중…';
+    try {
+      const r = await api({action:'list'});
+      if (!r.ok) { if (/비밀번호/.test(r.error)) { lock(r.error); return; } throw new Error(r.error); }
+      data = r; render();
+    } catch (e) { alert0('불러오지 못했어요. 새로고침을 눌러주세요'); }
+    finally { $('#reload').textContent = '새로고침'; }
+  }
+  function alert0(t){ $('#t-board').innerHTML = `<tr><td class="empty">${esc(t)}</td></tr>`; }
+  function lock(msg){ $('#app').hidden = true; $('#lock').hidden = false; if (msg) say($('#m-lock'), 'err', msg); }
+
+  $('#f-lock').addEventListener('submit', async e => {
+    e.preventDefault(); key = $('#key').value.trim(); if (!key) return;
+    say($('#m-lock'), '', '확인 중…');
+    const r = await api({action:'list'}).catch(() => ({ok:false, error:'연결이 잠깐 끊겼어요'}));
+    if (!r.ok) return say($('#m-lock'), 'err', r.error || '들어가지 못했어요');
+    ss.set('rtg-admin', key); $('#lock').hidden = true; $('#app').hidden = false; data = r; render();
+  });
+
+  $('#track').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; track = b.dataset.t;
+    document.querySelectorAll('#track button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    $('#tab-hw').hidden = track === 'habit'; if (track === 'habit' && panel === 'hw') show('board');
+    data = null; alert0('불러오는 중…'); load(); });
+  $('#reload').addEventListener('click', load);
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.p)));
+  function show(p){ panel = p; document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.p === p)));
+    ['board','reels','hw','manage'].forEach(n => { $('#p-'+n).hidden = n !== p; }); }
+  $('#f-week').addEventListener('change', render);
+
+  function people(){
+    const map = {};
+    const touch = (k, nick, insta, member) => { if (!map[k]) map[k] = {nick, insta: '', member: false, reels:Array(WEEKS).fill(0), hw:Array(WEEKS).fill(false), total:0}; const p = map[k]; if (insta && !p.insta) p.insta = insta; if (member) p.member = true; return p; };
+    (data.roster||[]).forEach(r => { const n = String(r.cells[0]).trim(); if (n) touch(nkey(n), n, normId(r.cells[1]), true); });
+    (data.reels||[]).forEach(r => { const n = String(r.cells[2]).trim(), w = +r.cells[1]; if (!n || !(w>=1&&w<=WEEKS)) return; const p = touch(nkey(n), n, normId(r.cells[3])); p.reels[w-1]++; p.total++; });
+    (data.hw||[]).forEach(r => { const n = String(r.cells[2]).trim(), w = +r.cells[1]; if (!n || !(w>=1&&w<=WEEKS)) return; touch(nkey(n), n, normId(r.cells[3])).hw[w-1] = true; });
+    return Object.values(map).sort((a,b) => b.total - a.total || a.nick.localeCompare(b.nick,'ko'));
+  }
+
+  function render(){
+    if (!data) return;
+    const ps = people(), i = curWeek - 1, lecture = track === 'lecture';
+    $('#rs-label').textContent = lecture ? '피드백반 릴스·숙제' : '습관챌린지 릴스';
+    $('#st-people').textContent = ps.length + '명';
+    $('#st-win').textContent = ps.filter(p => p.reels[i] >= GOAL).length + '명'; $('#st-win-l').textContent = curWeek + '주차 성공';
+    $('#st-reels').textContent = (data.reels||[]).length + '개';
+    $('#st-hw').textContent = lecture ? ps.filter(p => p.hw[i]).length + '명' : '—'; $('#st-hw-l').textContent = lecture ? curWeek + '주차 숙제 제출' : '숙제 없음';
+
+    const wk = Array.from({length:WEEKS}, (_, k) => k);
+    $('#t-board').innerHTML = ps.length ? `<thead><tr><th>닉네임</th><th>인스타</th>${wk.map(k => `<th class="c">${k+1}주차</th>`).join('')}<th class="c">누적</th></tr></thead><tbody>` +
+      ps.map(p => `<tr><td class="nowrap"><b>${esc(p.nick)}</b>${p.member ? '' : ' <span class="note">(명단 외)</span>'}</td><td class="nowrap">${p.insta ? `<a href="https://www.instagram.com/${encodeURIComponent(p.insta)}/" target="_blank" rel="noopener">@${esc(p.insta)}</a>` : '<span class="note">—</span>'}</td>` +
+        wk.map(k => `<td class="c nowrap"><span class="cell ${p.reels[k]>=GOAL?'win':p.reels[k]?'some':''}">${p.reels[k]}/${GOAL}</span>${lecture && p.hw[k] ? '<span class="hw" title="숙제 제출">📝</span>' : ''}</td>`).join('') +
+        `<td class="c"><b>${p.total}</b></td></tr>`).join('') + '</tbody>'
+      : '<tr><td class="empty">아직 참가자나 제출이 없어요</td></tr>';
+
+    const fw = $('#f-week').value;
+    const reels = (data.reels||[]).filter(r => !fw || String(r.cells[1]) === fw).slice().reverse();
+    $('#t-reels').innerHTML = reels.length ? '<thead><tr><th>제출시간</th><th>주차</th><th>닉네임</th><th>인스타</th><th>릴스</th><th>훅</th><th>체크</th><th>피드백 요청</th><th></th></tr></thead><tbody>' +
+      reels.map(r => { const c = r.cells; const n = c[6] ? c[6].split(', ').filter(Boolean).length : 0;
+        return `<tr><td class="nowrap">${fmt(c[0])}</td><td class="c">${esc(c[1])}</td><td class="nowrap">${esc(c[2])}</td><td class="nowrap">@${esc(c[3])}</td><td>${link(c[4])}</td><td class="clip">${esc(c[5])}</td><td class="c" title="${esc(c[6])}">${n}/6</td><td class="clip">${esc(c[7])}</td><td><button class="btn ghost sm" data-del="reels" data-row="${r.row}">삭제</button></td></tr>`; }).join('') + '</tbody>'
+      : '<tr><td class="empty">제출된 릴스가 없어요</td></tr>';
+
+    const hw = (data.hw||[]).slice().reverse();
+    $('#t-hw').innerHTML = hw.length ? '<thead><tr><th>제출시간</th><th>주차</th><th>닉네임</th><th>인스타</th><th>내용</th><th>링크</th><th></th></tr></thead><tbody>' +
+      hw.map(r => { const c = r.cells; return `<tr><td class="nowrap">${fmt(c[0])}</td><td class="c">${esc(c[1])}</td><td class="nowrap">${esc(c[2])}</td><td class="nowrap">@${esc(c[3])}</td><td style="white-space:pre-wrap;min-width:220px">${esc(c[4])}</td><td>${link(c[5])}</td><td><button class="btn ghost sm" data-del="hw" data-row="${r.row}">삭제</button></td></tr>`; }).join('') + '</tbody>'
+      : '<tr><td class="empty">제출된 숙제가 없어요</td></tr>';
+
+    const ro = data.roster || [];
+    $('#t-roster').innerHTML = ro.length ? '<thead><tr><th>닉네임</th><th>인스타</th><th></th></tr></thead><tbody>' +
+      ro.map(r => `<tr><td>${esc(r.cells[0])}</td><td>${r.cells[1] ? '@' + esc(normId(r.cells[1])) : '—'}</td><td><button class="btn ghost sm" data-del="roster" data-row="${r.row}">빼기</button></td></tr>`).join('') + '</tbody>'
+      : '<tr><td class="empty">등록된 참가자가 없어요</td></tr>';
+  }
+
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    const sheet = b.dataset.del, row = +b.dataset.row;
+    const src = sheet === 'hw' ? data.hw : sheet === 'roster' ? data.roster : data.reels;
+    const rec = src.find(r => r.row === row); if (!rec) return;
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = '정말 삭제?'; b.classList.add('danger'); setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.textContent = sheet === 'roster' ? '빼기' : '삭제'; b.classList.remove('danger'); } }, 3000); return; }
+    b.disabled = true; b.textContent = '삭제 중…';
+    const r = await api({action:'delete', sheet, row, cells: rec.cells}).catch(() => ({ok:false, error:'연결이 끊겼어요'}));
+    if (!r.ok) { b.disabled = false; b.textContent = '다시 시도'; alert0x(r.error); return; }
+    load();
+  });
+  function alert0x(t){ say($('#m-add'), 'err', t); }
+
+  $('#f-add').addEventListener('submit', async e => {
+    e.preventDefault();
+    const r = await api({action:'addRoster', nick: $('#a-nick').value, insta: $('#a-insta').value}).catch(() => ({ok:false, error:'연결이 끊겼어요'}));
+    if (!r.ok) return say($('#m-add'), 'err', r.error);
+    say($('#m-add'), 'ok', '추가했어요'); $('#a-nick').value = ''; $('#a-insta').value = ''; load();
+  });
+
+  $('#f-reset').addEventListener('submit', async e => {
+    e.preventDefault();
+    if ($('#rs-confirm').value.trim() !== '초기화') return say($('#m-reset'), 'err', "'초기화'라고 정확히 입력해주세요");
+    say($('#m-reset'), '', '초기화 중…');
+    const r = await api({action:'reset'}).catch(() => ({ok:false, error:'연결이 끊겼어요'}));
+    if (!r.ok) return say($('#m-reset'), 'err', r.error);
+    $('#rs-confirm').value = ''; say($('#m-reset'), 'ok', '초기화 완료! 이전 기록은 시트의 "백업" 탭에 있어요'); load();
+  });
+
+  if (key) { $('#key').value = key; $('#f-lock').requestSubmit(); }
+}
+</script>
+</body>
+</html>
