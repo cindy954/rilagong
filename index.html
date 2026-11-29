@@ -174,12 +174,13 @@ footer a{color:var(--navy);font-weight:700}
 
   // 명단에서 닉네임 고르기
   const OTHER = '__other__';
+  const INSTA = {};
   function fillPicks(names){
     document.querySelectorAll('.pick').forEach(sel => {
       const saved = store.get('rtg-nick');
       sel.innerHTML = '<option value="">닉네임을 골라주세요</option>' + names.map(n => `<option>${esc(n)}</option>`).join('') + `<option value="${OTHER}">목록에 없어요 (직접 입력)</option>`;
       const inp = document.getElementById(sel.dataset.for);
-      if (saved && names.includes(saved)) { sel.value = saved; inp.value = saved; }
+      if (saved && names.includes(saved)) { sel.value = saved; inp.value = saved; fillInsta(sel, saved); }
       else if (saved) { sel.value = OTHER; inp.hidden = false; inp.value = saved; }
       else if (!names.length) { sel.value = OTHER; inp.hidden = false; }
     });
@@ -187,12 +188,16 @@ footer a{color:var(--navy);font-weight:700}
   document.querySelectorAll('.pick').forEach(sel => sel.addEventListener('change', () => {
     const inp = document.getElementById(sel.dataset.for);
     inp.hidden = sel.value !== OTHER; inp.value = sel.value === OTHER ? '' : sel.value;
-    if (sel.value === OTHER) inp.focus();
+    if (sel.value === OTHER) inp.focus(); else fillInsta(sel, sel.value);
   }));
+  function fillInsta(sel, nick){
+    const box = sel.closest('form').querySelector('[name=insta]');
+    if (box && INSTA[nick]) box.value = '@' + INSTA[nick];
+  }
   async function loadNames(){
     try {
       const r = DEMO ? SAMPLE_NAMES() : await (await fetch(STATUS_URL())).json();
-      if (r.ok) { if (!DEMO) data = r; fillPicks(r.people.filter(p => p.member || !r.people.some(q => q.member)).map(p => p.nick).sort((a, b) => a.localeCompare(b, 'ko'))); }
+      if (r.ok) { if (!DEMO) data = r; r.people.forEach(p => { if (p.insta) INSTA[p.nick] = p.insta; }); fillPicks(r.people.filter(p => p.member || !r.people.some(q => q.member)).map(p => p.nick).sort((a, b) => a.localeCompare(b, 'ko'))); }
     } catch (e) { fillPicks([]); }
   }
 
