@@ -67,6 +67,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .rank li.top{border-color:var(--line);background:#FFFBE0}
 .rank .no{font-weight:800;font-size:18px;text-align:center}
 .rank .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge.honor{background:#DDE7FF}.badge.gov{background:var(--navy);color:#fff}
+.legend{font-size:13px;color:var(--muted);margin:-4px 0 10px}
 .rank .ct{font-weight:800;color:var(--navy);white-space:nowrap}
 footer{text-align:center;color:var(--muted);font-size:13px;margin-top:24px}
 footer a{color:var(--navy);font-weight:700}
@@ -104,10 +106,6 @@ footer a{color:var(--navy);font-weight:700}
       <input id="r-link" name="link" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/..." autocapitalize="off" required>
       <label for="r-hook">첫 문장(훅) <small>선택</small></label>
       <input id="r-hook" name="hook" placeholder="예: 미국 입국심사에서 벌금 200달러 낼 수도 있어요">
-      <label>기획 체크리스트 셀프 체크 <small>해당하는 것 모두</small></label>
-      <div class="checks" id="checks"></div>
-      <label for="r-ask">피드백 받고 싶은 점 <small>선택</small></label>
-      <textarea id="r-ask" name="ask" placeholder="예: 첫 3초에서 이탈이 많아요"></textarea>
       <button class="submit" type="submit">릴스 제출하기</button>
       <div class="msg" id="m-reels" role="status" aria-live="polite"></div>
     </form>
@@ -123,6 +121,7 @@ footer a{color:var(--navy);font-weight:700}
       <div><b id="s-all">-</b><span>참여 중</span></div>
     </div>
     <h3 class="rank-h">🏆 전체 랭킹 TOP 10 <small>4주 누적 릴스</small></h3>
+    <p class="legend">주 4개+ 🎓 우등생 · 주 6개+ 👮 릴스공무원</p>
     <ol class="rank" id="rank"></ol>
     <h3 class="rank-h" id="wk-h">주차별 현황</h3>
     <ul class="people" id="people"><li class="note" style="display:block;border:0">불러오는 중…</li></ul>
@@ -153,16 +152,17 @@ footer a{color:var(--navy);font-weight:700}
   })();
   const opts = Array.from({length: WEEKS}, (_, i) => `<option value="${i+1}"${i+1===curWeek?' selected':''}>${i+1}주차</option>`).join('');
   $('#r-week').innerHTML = opts;
-  $('#checks').innerHTML = CHECKS.map((c, i) => `<label><input type="checkbox" value="${i+1}. ${esc(c)}">${i+1}. ${esc(c)}</label>`).join('');
+  if ($('#checks')) $('#checks').innerHTML = CHECKS.map((c, i) => `<label><input type="checkbox" value="${i+1}. ${esc(c)}">${i+1}. ${esc(c)}</label>`).join('');
 
   // 명단에서 닉네임 고르기
   const OTHER = '__other__';
+  const INSTA = {};
   function fillPicks(names){
     document.querySelectorAll('.pick').forEach(sel => {
       const saved = store.get('rtg-nick');
       sel.innerHTML = '<option value="">닉네임을 골라주세요</option>' + names.map(n => `<option>${esc(n)}</option>`).join('') + `<option value="${OTHER}">목록에 없어요 (직접 입력)</option>`;
       const inp = document.getElementById(sel.dataset.for);
-      if (saved && names.includes(saved)) { sel.value = saved; inp.value = saved; }
+      if (saved && names.includes(saved)) { sel.value = saved; inp.value = saved; fillInsta(sel, saved); }
       else if (saved) { sel.value = OTHER; inp.hidden = false; inp.value = saved; }
       else if (!names.length) { sel.value = OTHER; inp.hidden = false; }
     });
@@ -170,12 +170,16 @@ footer a{color:var(--navy);font-weight:700}
   document.querySelectorAll('.pick').forEach(sel => sel.addEventListener('change', () => {
     const inp = document.getElementById(sel.dataset.for);
     inp.hidden = sel.value !== OTHER; inp.value = sel.value === OTHER ? '' : sel.value;
-    if (sel.value === OTHER) inp.focus();
+    if (sel.value === OTHER) inp.focus(); else fillInsta(sel, sel.value);
   }));
+  function fillInsta(sel, nick){
+    const box = sel.closest('form').querySelector('[name=insta]');
+    if (box && INSTA[nick]) box.value = '@' + INSTA[nick];
+  }
   async function loadNames(){
     try {
       const r = DEMO ? SAMPLE_NAMES() : await (await fetch(STATUS_URL())).json();
-      if (r.ok) { if (!DEMO) data = r; fillPicks(r.people.filter(p => p.member || !r.people.some(q => q.member)).map(p => p.nick).sort((a, b) => a.localeCompare(b, 'ko'))); }
+      if (r.ok) { if (!DEMO) data = r; r.people.forEach(p => { if (p.insta) INSTA[p.nick] = p.insta; }); fillPicks(r.people.filter(p => p.member || !r.people.some(q => q.member)).map(p => p.nick).sort((a, b) => a.localeCompare(b, 'ko'))); }
     } catch (e) { fillPicks([]); }
   }
 
@@ -222,7 +226,7 @@ footer a{color:var(--navy);font-weight:700}
         if (type === 'reels') {
           const left = Math.max(0, r.goal - r.count);
           say(msg, 'ok', (left ? `✅ 제출 완료! ${r.week}주차 ${r.count}/${r.goal} · ${left}개 남았어요` : `🎉 ${r.week}주차 성공! 이번 주 ${r.count}개 제출`) + barHTML(r.count));
-          form.querySelector('#r-link').value = ''; form.querySelector('#r-hook').value = ''; form.querySelector('#r-ask').value = '';
+          form.querySelector('#r-link').value = ''; form.querySelector('#r-hook').value = ''; 
           form.querySelectorAll('#checks input').forEach(c => { c.checked = false; });
         } else {
           say(msg, 'ok', `✅ ${r.week}주차 숙제 제출 완료! 수고했어요`);
@@ -253,13 +257,14 @@ footer a{color:var(--navy);font-weight:700}
     catch (e) { $('#people').innerHTML = '<li class="note" style="display:block;border:0">현황을 불러오지 못했어요</li>'; }
     finally { clearTimeout(timer); }
   }
+  const TITLE = n => n >= 6 ? ['👮 릴스공무원','gov'] : n >= 4 ? ['🎓 우등생','honor'] : n >= GOAL ? ['성공',''] : null;
   function renderRank(){
     const medal = ['🥇','🥈','🥉'];
-    const all = data.people.map(p => ({nick:p.nick, total:p.reels.reduce((s,n)=>s+n,0)})).filter(p => p.total > 0)
+    const all = data.people.map(p => ({nick:p.nick, total:p.reels.reduce((s,n)=>s+n,0), best:Math.max(...p.reels)})).filter(p => p.total > 0)
       .sort((a, b) => b.total - a.total || a.nick.localeCompare(b.nick, 'ko'));
     let rank = 0, prev = -1;
     const rows = all.map((p, i) => { if (p.total !== prev) { rank = i + 1; prev = p.total; } return {...p, rank}; }).filter(p => p.rank <= 10);
-    $('#rank').innerHTML = rows.length ? rows.map(p => `<li class="${p.rank<=3?'top':''}"><span class="no">${p.rank<=3?medal[p.rank-1]:p.rank}</span><span class="nm">${esc(p.nick)}</span><span class="ct">${p.total}개</span></li>`).join('')
+    $('#rank').innerHTML = rows.length ? rows.map(p => `<li class="${p.rank<=3?'top':''}"><span class="no">${p.rank<=3?medal[p.rank-1]:p.rank}</span><span class="nm">${esc(p.nick)}${TITLE(p.best) && p.best >= 4 ? `<span class="badge ${TITLE(p.best)[1]}">${TITLE(p.best)[0]}</span>` : ''}</span><span class="ct">${p.total}개</span></li>`).join('')
       : '<li class="empty" style="display:block;border:0">아직 랭킹이 없어요</li>';
   }
   function render(){
@@ -274,7 +279,7 @@ footer a{color:var(--navy);font-weight:700}
     if (!list.length) { $('#people').innerHTML = '<li class="empty" style="display:block;border:0">아직 제출이 없어요. 첫 번째 주인공이 되어주세요!</li>'; return; }
     $('#people').innerHTML = list.map(p => {
       const n = p.reels[i], win = n >= GOAL;
-      return `<li class="${win?'win':''}"><span class="name">${esc(p.nick)}${win?'<span class="badge">성공</span>':''}</span>
+      return `<li class="${win?'win':''}"><span class="name">${esc(p.nick)}${TITLE(n) ? `<span class="badge ${TITLE(n)[1]}">${TITLE(n)[0]}</span>` : ''}</span>
         <span class="meta">릴스 ${n}/${GOAL}</span>${barHTML(n)}</li>`;
     }).join('');
   }
