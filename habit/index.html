@@ -39,7 +39,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .submit:disabled{opacity:.6;cursor:wait}
 .msg{margin-top:14px;padding:14px 16px;border-radius:12px;border:1.5px solid var(--line);font-weight:700;display:none}
 .msg.show{display:block}
-.msg.ok{background:#E8F6EE}.msg.err{background:#FDECEA;color:var(--err)}
+.msg.ok{background:#E8F6EE}.msg.warn{background:#FFF4D6}.msg.err{background:#FDECEA;color:var(--err)}
 .msg .bar{margin-top:10px}
 .bar{height:14px;border:1.5px solid var(--line);border-radius:99px;background:#fff;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--navy);transition:width .5s}
@@ -69,6 +69,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .rank .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .badge.honor{background:#DDE7FF}.badge.gov{background:var(--navy);color:#fff}
 .legend{font-size:13px;color:var(--muted);margin:-4px 0 10px}
+.daily{background:#FFFBE0;border:1.5px solid var(--yel);border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 14px;line-height:1.5}
 .rank .ct{font-weight:800;color:var(--navy);white-space:nowrap}
 footer{text-align:center;color:var(--muted);font-size:13px;margin-top:24px}
 footer a{color:var(--navy);font-weight:700}
@@ -95,6 +96,7 @@ footer a{color:var(--navy);font-weight:700}
   <section class="card" id="p-reels" role="tabpanel">
     <h2>릴스 제출</h2>
     <p class="sub">올린 릴스 링크를 하나씩 제출해주세요</p>
+    <p class="daily">📌 <b>성공(주 3개)은 하루 1개만 인정돼요.</b> 하루에 여러 개 올려도 랭킹 총합에는 모두 더해져요!</p>
     <form id="f-reels" novalidate>
       <div class="row">
         <div><label for="r-pick">닉네임</label><select id="r-pick" class="pick" data-for="r-nick"><option value="">불러오는 중…</option></select><input id="r-nick" name="nick" autocomplete="nickname" placeholder="닉네임 직접 입력" hidden style="margin-top:8px"></div>
@@ -121,7 +123,7 @@ footer a{color:var(--navy);font-weight:700}
       <div><b id="s-all">-</b><span>참여 중</span></div>
     </div>
     <h3 class="rank-h">🏆 전체 랭킹 TOP 10 <small>4주 누적 릴스</small></h3>
-    <p class="legend">주 4개+ 🎓 우등생 · 주 6개+ 👮 릴스공무원</p>
+    <p class="legend">칭호·순위는 총 개수 기준 · 주 4개+ 🎓 우등생 · 주 6개+ 👮 릴스공무원</p>
     <ol class="rank" id="rank"></ol>
     <h3 class="rank-h" id="wk-h">주차별 현황</h3>
     <ul class="people" id="people"><li class="note" style="display:block;border:0">불러오는 중…</li></ul>
@@ -224,8 +226,10 @@ footer a{color:var(--navy);font-weight:700}
         store.set('rtg-nick', d.nick.trim()); store.set('rtg-insta', d.insta.trim());
         $('#r-insta').value = d.insta.trim();
         if (type === 'reels') {
-          const left = Math.max(0, r.goal - r.count);
-          say(msg, 'ok', (left ? `✅ 제출 완료! ${r.week}주차 ${r.count}/${r.goal} · ${left}개 남았어요` : `🎉 ${r.week}주차 성공! 이번 주 ${r.count}개 제출`) + barHTML(r.count));
+          const n = r.days != null ? r.days : r.count, left = Math.max(0, r.goal - n);
+          const head = r.dup ? `⚠️ 제출 완료! 다만 오늘은 이미 1개가 인정됐어요.<br>성공 개수는 하루 1개만 인정돼서 그대로고, 랭킹 총합에는 더해졌어요 (총 ${r.count}개)<br>` : '';
+          say(msg, r.dup ? 'warn' : 'ok', head + (left ? `${r.dup ? '' : '✅ 제출 완료! '}${r.week}주차 인정 ${n}/${r.goal} · ${left}개 남았어요` : `🎉 ${r.week}주차 성공! 인정 ${n}개 · 총 ${r.count}개 제출`) + barHTML(n));
+          if (r.dup) alert('오늘은 이미 1개가 인정됐어요!\n성공(주 3개)은 하루 1개만 인정되고, 이번 릴스는 랭킹 총합에만 더해져요.');
           form.querySelector('#r-link').value = ''; form.querySelector('#r-hook').value = ''; 
           form.querySelectorAll('#checks input').forEach(c => { c.checked = false; });
         } else {
@@ -271,16 +275,16 @@ footer a{color:var(--navy);font-weight:700}
     document.querySelectorAll('#wk button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.w === week)));
     if (!data) return;
     renderRank(); $('#wk-h').textContent = week + '주차 현황';
-    const i = week - 1;
+    const i = week - 1, D = p => (p.days || p.reels)[i];
     const list = data.people.slice()
-      .sort((a, b) => b.reels[i] - a.reels[i] || a.nick.localeCompare(b.nick, 'ko'));
-    const wins = list.filter(p => p.reels[i] >= GOAL).length;
+      .sort((a, b) => D(b) - D(a) || b.reels[i] - a.reels[i] || a.nick.localeCompare(b.nick, 'ko'));
+    const wins = list.filter(p => D(p) >= GOAL).length;
     $('#s-win').textContent = wins + '명'; $('#s-wl').textContent = week + '주차 성공'; $('#s-all').textContent = list.length + '명';
     if (!list.length) { $('#people').innerHTML = '<li class="empty" style="display:block;border:0">아직 제출이 없어요. 첫 번째 주인공이 되어주세요!</li>'; return; }
     $('#people').innerHTML = list.map(p => {
-      const n = p.reels[i], win = n >= GOAL;
-      return `<li class="${win?'win':''}"><span class="name">${esc(p.nick)}${TITLE(n) ? `<span class="badge ${TITLE(n)[1]}">${TITLE(n)[0]}</span>` : ''}</span>
-        <span class="meta">릴스 ${n}/${GOAL}</span>${barHTML(n)}</li>`;
+      const n = D(p), win = n >= GOAL;
+      return `<li class="${win?'win':''}"><span class="name">${esc(p.nick)}${(t => t ? `<span class="badge ${t[1]}">${t[0]}</span>` : '')(p.reels[i] >= 4 ? TITLE(p.reels[i]) : win ? TITLE(GOAL) : null)}</span>
+        <span class="meta">인정 ${n}/${GOAL}${p.reels[i] > n ? ` · 총 ${p.reels[i]}개` : ''}</span>${barHTML(n)}</li>`;
     }).join('');
   }
 
