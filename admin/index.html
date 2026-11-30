@@ -197,10 +197,11 @@ a{color:var(--navy);font-weight:700}
 
   function people(){
     const map = {};
-    const touch = (k, nick, insta, member) => { if (!map[k]) map[k] = {nick, insta: '', member: false, reels:Array(WEEKS).fill(0), hw:Array(WEEKS).fill(false), total:0}; const p = map[k]; if (insta && !p.insta) p.insta = insta; if (member) p.member = true; return p; };
+    const touch = (k, nick, insta, member) => { if (!map[k]) map[k] = {nick, insta: '', member: false, reels:Array(WEEKS).fill(0), days:Array.from({length:WEEKS}, () => new Set()), hw:Array(WEEKS).fill(false), total:0}; const p = map[k]; if (insta && !p.insta) p.insta = insta; if (member) p.member = true; return p; };
     (data.roster||[]).forEach(r => { const n = String(r.cells[0]).trim(); if (n) touch(nkey(n), n, normId(r.cells[1]), true); });
-    (data.reels||[]).forEach(r => { const n = String(r.cells[2]).trim(), w = +r.cells[1]; if (!n || !(w>=1&&w<=WEEKS)) return; const p = touch(nkey(n), n, normId(r.cells[3])); p.reels[w-1]++; p.total++; });
+    (data.reels||[]).forEach(r => { const n = String(r.cells[2]).trim(), w = +r.cells[1]; if (!n || !(w>=1&&w<=WEEKS)) return; const p = touch(nkey(n), n, normId(r.cells[3])); p.reels[w-1]++; p.total++; const t = new Date(r.cells[0]); if (!isNaN(t)) p.days[w-1].add(new Date(t.getTime() + 9*3600e3).toISOString().slice(0,10)); });
     (data.hw||[]).forEach(r => { const n = String(r.cells[2]).trim(), w = +r.cells[1]; if (!n || !(w>=1&&w<=WEEKS)) return; touch(nkey(n), n, normId(r.cells[3])).hw[w-1] = true; });
+    Object.values(map).forEach(p => { p.ok = p.days.map((d, k) => track === 'habit' ? d.size : p.reels[k]); });
     return Object.values(map).sort((a,b) => b.total - a.total || a.nick.localeCompare(b.nick,'ko'));
   }
 
@@ -209,14 +210,14 @@ a{color:var(--navy);font-weight:700}
     const ps = people(), i = curWeek - 1, lecture = track === 'lecture';
     $('#rs-label').textContent = lecture ? '피드백반 릴스·숙제' : '습관챌린지 릴스';
     $('#st-people').textContent = ps.length + '명';
-    $('#st-win').textContent = ps.filter(p => p.reels[i] >= GOAL).length + '명'; $('#st-win-l').textContent = curWeek + '주차 성공';
+    $('#st-win').textContent = ps.filter(p => p.ok[i] >= GOAL).length + '명'; $('#st-win-l').textContent = curWeek + '주차 성공';
     $('#st-reels').textContent = (data.reels||[]).length + '개';
     $('#st-hw').textContent = lecture ? ps.filter(p => p.hw[i]).length + '명' : '—'; $('#st-hw-l').textContent = lecture ? curWeek + '주차 숙제 제출' : '숙제 없음';
 
     const wk = Array.from({length:WEEKS}, (_, k) => k);
     $('#t-board').innerHTML = ps.length ? `<thead><tr><th>닉네임</th><th>인스타</th>${wk.map(k => `<th class="c">${k+1}주차</th>`).join('')}<th class="c">누적</th></tr></thead><tbody>` +
       ps.map(p => `<tr><td class="nowrap"><b>${esc(p.nick)}</b>${p.member ? '' : ' <span class="note">(명단 외)</span>'}</td><td class="nowrap">${p.insta ? `<a href="https://www.instagram.com/${encodeURIComponent(p.insta)}/" target="_blank" rel="noopener">@${esc(p.insta)}</a>` : '<span class="note">—</span>'}</td>` +
-        wk.map(k => `<td class="c nowrap"><span class="cell ${p.reels[k]>=GOAL?'win':p.reels[k]?'some':''}">${p.reels[k]}/${GOAL}</span>${lecture && p.hw[k] ? '<span class="hw" title="숙제 제출">📝</span>' : ''}</td>`).join('') +
+        wk.map(k => `<td class="c nowrap"><span class="cell ${p.ok[k]>=GOAL?'win':p.reels[k]?'some':''}">${p.ok[k]}/${GOAL}</span>${p.reels[k] > p.ok[k] ? `<span class="note"> (총 ${p.reels[k]})</span>` : ''}${lecture && p.hw[k] ? '<span class="hw" title="숙제 제출">📝</span>' : ''}</td>`).join('') +
         `<td class="c"><b>${p.total}</b></td></tr>`).join('') + '</tbody>'
       : '<tr><td class="empty">아직 참가자나 제출이 없어요</td></tr>';
 
