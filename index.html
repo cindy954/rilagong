@@ -102,7 +102,7 @@ footer a{color:var(--navy);font-weight:700}
       <label for="r-week">주차</label>
       <select id="r-week" name="week" required></select>
       <label for="r-link">릴스 링크</label>
-      <input id="r-link" name="link" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/..." autocapitalize="off" required>
+      <input id="r-link" name="link" type="text" inputmode="url" placeholder="릴스 공유 → 링크 복사 후 붙여넣기" autocapitalize="off" required>
       <label for="r-hook">첫 문장(훅) <small>선택</small></label>
       <input id="r-hook" name="hook" placeholder="예: 미국 입국심사에서 벌금 200달러 낼 수도 있어요">
       <label>기획 체크리스트 셀프 체크 <small>해당하는 것 모두</small></label>
@@ -233,7 +233,8 @@ footer a{color:var(--navy);font-weight:700}
       d.nick = (d.nick || '').trim();
       if (!d.nick) return say(msg, 'err', '닉네임을 골라주세요');
       if (!d.insta.trim()) return say(msg, 'err', '인스타 아이디를 입력해주세요');
-      if (type === 'reels' && !/^https:\/\/(www\.)?instagram\.com\/(reel|reels|p)\//i.test(d.link.trim())) return say(msg, 'err', '인스타그램 릴스 링크를 넣어주세요 (https://www.instagram.com/reel/...)');
+      if (type === 'reels') { const m = String(d.link || '').match(/https?:\/\/[^\s]+/i); d.link = m ? m[0] : String(d.link || '').trim(); }
+      if (type === 'reels' && !/^https?:\/\/(www\.|m\.)?instagram\.com\/(share\/(reel\/|p\/)?|reels?\/|p\/)[\w-]/i.test(d.link)) return say(msg, 'err', '인스타그램 릴스 링크를 넣어주세요 (공유 → 링크 복사)');
       if (type === 'hw' && !d.text.trim() && !d.link.trim()) return say(msg, 'err', '숙제 내용이나 링크를 입력해주세요');
       const btn = form.querySelector('.submit'); btn.disabled = true; btn.textContent = '제출 중…';
       try {
