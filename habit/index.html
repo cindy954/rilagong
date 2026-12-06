@@ -101,14 +101,16 @@ footer a{color:var(--navy);font-weight:700}
   <section class="card" id="p-reels" role="tabpanel">
     <h2>릴스 제출</h2>
     <p class="sub">올린 릴스 링크를 하나씩 제출해주세요</p>
-    <p class="daily">📌 <b>성공(주 3개)은 하루 1개만 인정돼요.</b> 하루에 여러 개 올려도 랭킹 총합에는 모두 더해져요!</p>
+    <p class="daily">📌 <b>성공(주 3개)은 업로드 날짜 기준 하루 1개만 인정돼요.</b> 어제 올린 릴스를 오늘 제출한다면 <b>업로드 날짜</b>를 어제로 바꿔주세요. 하루에 여러 개 올려도 랭킹 총합에는 모두 더해져요!</p>
     <form id="f-reels" novalidate>
       <div class="row">
         <div><label for="r-pick">닉네임</label><select id="r-pick" class="pick" data-for="r-nick"><option value="">불러오는 중…</option></select><input id="r-nick" name="nick" autocomplete="nickname" placeholder="닉네임 직접 입력" hidden style="margin-top:8px"></div>
         <div><label for="r-insta">인스타 아이디</label><input id="r-insta" name="insta" placeholder="@아이디" autocapitalize="off" required></div>
       </div>
-      <label for="r-week">주차</label>
-      <select id="r-week" name="week" required></select>
+      <div class="row">
+        <div><label for="r-week">주차</label><select id="r-week" name="week" required></select></div>
+        <div><label for="r-date">릴스 업로드 날짜</label><input id="r-date" name="date" type="date" required></div>
+      </div>
       <label for="r-link">릴스 링크</label>
       <input id="r-link" name="link" type="text" inputmode="url" placeholder="릴스 공유 → 링크 복사 후 붙여넣기" autocapitalize="off" required>
       <label for="r-hook">첫 문장(훅) <small>선택</small></label>
@@ -164,6 +166,7 @@ footer a{color:var(--navy);font-weight:700}
   })();
   const opts = Array.from({length: WEEKS}, (_, i) => `<option value="${i+1}"${i+1===curWeek?' selected':''}>${i+1}주차</option>`).join('');
   $('#r-week').innerHTML = opts;
+  { const t = new Date(Date.now() + 9*3600e3).toISOString().slice(0,10); $('#r-date').value = t; $('#r-date').max = t; }
   if ($('#checks')) $('#checks').innerHTML = CHECKS.map((c, i) => `<label><input type="checkbox" value="${i+1}. ${esc(c)}">${i+1}. ${esc(c)}</label>`).join('');
 
   // 명단에서 닉네임 고르기
@@ -239,9 +242,9 @@ footer a{color:var(--navy);font-weight:700}
         $('#r-insta').value = d.insta.trim();
         if (type === 'reels') {
           const n = r.days != null ? r.days : r.count, left = Math.max(0, r.goal - n);
-          const head = r.dup ? `⚠️ 제출 완료! 다만 오늘은 이미 1개가 인정됐어요.<br>성공 개수는 하루 1개만 인정돼서 그대로고, 랭킹 총합에는 더해졌어요 (총 ${r.count}개)<br>` : '';
+          const head = r.dup ? `⚠️ 제출 완료! 다만 ${(r.date||'').slice(5).replace('-','/')} 업로드분은 이미 1개가 인정됐어요.<br>성공 개수는 하루 1개만 인정돼서 그대로고, 랭킹 총합에는 더해졌어요 (총 ${r.count}개)<br>` : '';
           say(msg, r.dup ? 'warn' : 'ok', head + (left ? `${r.dup ? '' : '✅ 제출 완료! '}${r.week}주차 인정 ${n}/${r.goal} · ${left}개 남았어요` : `🎉 ${r.week}주차 성공! 인정 ${n}개 · 총 ${r.count}개 제출`) + barHTML(n));
-          if (r.dup) alert('오늘은 이미 1개가 인정됐어요!\n성공(주 3개)은 하루 1개만 인정되고, 이번 릴스는 랭킹 총합에만 더해져요.');
+          if (r.dup) alert((r.date||'').slice(5).replace('-','/') + ' 업로드한 릴스는 이미 1개가 인정됐어요!\n날짜를 잘못 골랐다면 아래 [내가 제출한 릴스]에서 삭제하고, 날짜를 바꿔 다시 제출해주세요.\n성공(주 3개)은 하루 1개만 인정되고, 이번 릴스는 랭킹 총합에만 더해져요.');
           form.querySelector('#r-link').value = ''; form.querySelector('#r-hook').value = ''; 
           form.querySelectorAll('#checks input').forEach(c => { c.checked = false; });
         } else {
