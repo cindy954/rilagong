@@ -39,6 +39,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .submit:disabled{opacity:.6;cursor:wait}
 .msg{margin-top:14px;padding:14px 16px;border-radius:12px;border:1.5px solid var(--line);font-weight:700;display:none}
 .msg.show{display:block}
+.mine{margin-top:22px;border-top:1.5px dashed var(--line);padding-top:16px}.mine h3{margin:0 0 10px;font-size:16px}
+.mine ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.mine li{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+.mine li .w{font-weight:800;white-space:nowrap}.mine li a{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;font-size:13px}
+.mine li button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font-weight:800;cursor:pointer;white-space:nowrap}.mine li button:disabled{opacity:.5}
+.mine-note{font-size:12px;color:#777;margin:10px 0 0;line-height:1.5}
 .msg.ok{background:#E8F6EE}.msg.warn{background:#FFF4D6}.msg.err{background:#FDECEA;color:var(--err)}
 .msg .bar{margin-top:10px}
 .bar{height:14px;border:1.5px solid var(--line);border-radius:99px;background:#fff;overflow:hidden}
@@ -111,6 +116,11 @@ footer a{color:var(--navy);font-weight:700}
       <button class="submit" type="submit">릴스 제출하기</button>
       <div class="msg" id="m-reels" role="status" aria-live="polite"></div>
     </form>
+    <div class="mine" id="mine" hidden>
+      <h3>내가 제출한 릴스</h3>
+      <ul id="mine-list"></ul>
+      <p class="mine-note">잘못 올렸다면 🗑 삭제를 눌러주세요. 이 폰(브라우저)에서 제출한 릴스만 보여요. 다른 기기에서 낸 건 신디에게 말해주세요!</p>
+    </div>
   </section>
 
 
@@ -224,6 +234,7 @@ footer a{color:var(--navy);font-weight:700}
       try {
         const r = await send(d);
         if (!r.ok) { say(msg, 'err', esc(r.error || '제출하지 못했어요')); return; }
+        if (type === 'reels' && r.token) addMine({ link: d.link, token: r.token, week: r.week, ts: Date.now() });
         store.set('rtg-nick', d.nick.trim()); store.set('rtg-insta', d.insta.trim());
         $('#r-insta').value = d.insta.trim();
         if (type === 'reels') {
@@ -242,6 +253,30 @@ footer a{color:var(--navy);font-weight:700}
       } finally { btn.disabled = false; btn.textContent = type === 'reels' ? '릴스 제출하기' : '숙제 제출하기'; }
     });
   }
+  // 내가 제출한 릴스 (이 브라우저에만 저장) + 삭제
+  const IS_HABIT = location.pathname.includes('/habit');
+  const MYKEY = 'rtg-mine-' + (IS_HABIT ? 'habit' : 'fb');
+  function getMine(){ try { return JSON.parse(store.get(MYKEY) || '[]'); } catch(e) { return []; } }
+  function setMine(a){ store.set(MYKEY, JSON.stringify(a.slice(-60))); renderMine(); }
+  function addMine(x){ setMine(getMine().concat([x])); }
+  function renderMine(){
+    const a = getMine(), box = $('#mine'); if (!box) return;
+    box.hidden = !a.length;
+    $('#mine-list').innerHTML = a.slice().reverse().map(x => `<li><span class="w">${x.week}주차</span><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.link.replace(/^https?:\/\/(www\.)?/, ''))}</a><button type="button" data-t="${esc(x.token)}">🗑 삭제</button></li>`).join('');
+  }
+  $('#mine-list').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-t]'); if (!b) return;
+    const x = getMine().find(m => m.token === b.dataset.t); if (!x) return;
+    if (!confirm(x.week + '주차에 제출한 이 릴스를 삭제할까요?\n삭제하면 제출 개수에서도 빠져요.')) return;
+    b.disabled = true; b.textContent = '삭제 중…';
+    try {
+      const r = await send({ type: 'delete', track: IS_HABIT ? 'habit' : '', link: x.link, token: x.token });
+      if (r.ok || r.gone) { setMine(getMine().filter(m => m.token !== x.token)); say($('#m-reels'), 'ok', '🗑 삭제했어요. 다시 올릴 릴스가 있으면 제출해주세요!'); data = null; }
+      else { say($('#m-reels'), 'err', esc(r.error || '삭제하지 못했어요')); b.disabled = false; b.textContent = '🗑 삭제'; }
+    } catch (err) { say($('#m-reels'), 'err', '연결이 잠깐 끊겼어요. 잠시 후 다시 눌러주세요'); b.disabled = false; b.textContent = '🗑 삭제'; }
+  });
+  renderMine();
+
   bind($('#f-reels'), 'reels', $('#m-reels'));
 
   // 현황
