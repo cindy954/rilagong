@@ -199,7 +199,7 @@ a{color:var(--navy);font-weight:700}
     const map = {};
     const touch = (k, nick, insta, member) => { if (!map[k]) map[k] = {nick, insta: '', member: false, reels:Array(WEEKS).fill(0), days:Array.from({length:WEEKS}, () => new Set()), hw:Array(WEEKS).fill(false), total:0}; const p = map[k]; if (insta && !p.insta) p.insta = insta; if (member) p.member = true; return p; };
     (data.roster||[]).forEach(r => { const n = String(r.cells[0]).trim(); if (n) touch(nkey(n), n, normId(r.cells[1]), true); });
-    (data.reels||[]).forEach(r => { const n = String(r.cells[2]).trim(), w = +r.cells[1]; if (!n || !(w>=1&&w<=WEEKS)) return; const p = touch(nkey(n), n, normId(r.cells[3])); p.reels[w-1]++; p.total++; const t = new Date(r.cells[0]); if (!isNaN(t)) p.days[w-1].add(new Date(t.getTime() + 9*3600e3).toISOString().slice(0,10)); });
+    (data.reels||[]).forEach(r => { const n = String(r.cells[2]).trim(), w = +r.cells[1]; if (!n || !(w>=1&&w<=WEEKS)) return; const p = touch(nkey(n), n, normId(r.cells[3])); p.reels[w-1]++; p.total++; const u = String(r.cells[9] || '').replace(/^'/, ''); if (/^\d{4}-\d{2}-\d{2}$/.test(u)) p.days[w-1].add(u); else { const t = new Date(r.cells[0]); if (!isNaN(t)) p.days[w-1].add(new Date(t.getTime() + 9*3600e3).toISOString().slice(0,10)); } });
     (data.hw||[]).forEach(r => { const n = String(r.cells[2]).trim(), w = +r.cells[1]; if (!n || !(w>=1&&w<=WEEKS)) return; touch(nkey(n), n, normId(r.cells[3])).hw[w-1] = true; });
     Object.values(map).forEach(p => { p.ok = p.days.map((d, k) => track === 'habit' ? d.size : p.reels[k]); });
     return Object.values(map).sort((a,b) => b.total - a.total || a.nick.localeCompare(b.nick,'ko'));
