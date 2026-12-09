@@ -72,7 +72,9 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .rank li.top{border-color:var(--line);background:#FFFBE0}
 .rank .no{font-weight:800;font-size:18px;text-align:center}
 .rank .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.badge.honor{background:#DDE7FF}.badge.gov{background:var(--navy);color:#fff}
+.badge.honor{background:#DDE7FF}.badge.gov{background:var(--navy);color:#fff}.badge.phd{background:#FFD84D}.badge.ms{background:#E4E7EC}.badge.ba{background:#F3D9C2}
+.honors{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px;background:#FFFBE0;font-size:14px;line-height:1.6}
+.honors b{font-weight:800}.honors .none{color:var(--muted)}
 .legend{font-size:13px;color:var(--muted);margin:-4px 0 10px}
 .daily{background:#FFFBE0;border:1.5px solid var(--yel);border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 14px;line-height:1.5}
 .rank .ct{font-weight:800;color:var(--navy);white-space:nowrap}
@@ -135,9 +137,11 @@ footer a{color:var(--navy);font-weight:700}
       <div><b id="s-all">-</b><span>참여 중</span></div>
     </div>
     <h3 class="rank-h">🏆 전체 랭킹 TOP 10 <small>4주 누적 릴스</small></h3>
-    <p class="legend">칭호·순위는 총 개수 기준 · 주 4개+ 🎓 우등생 · 주 6개+ 👮 릴스공무원</p>
+    <p class="legend">4주 누적 1등 박사 · 2등 석사 · 3등 학사</p>
     <ol class="rank" id="rank"></ol>
     <h3 class="rank-h" id="wk-h">주차별 현황</h3>
+    <p class="legend">주차별 칭호 · 그 주에 4개+ 🎓 우등생 · 6개+ 👮 릴스공무원</p>
+    <div class="honors" id="honors" hidden></div>
     <ul class="people" id="people"><li class="note" style="display:block;border:0">불러오는 중…</li></ul>
   </section>
 
@@ -149,7 +153,7 @@ footer a{color:var(--navy);font-weight:700}
   // ▼ 구글 Apps Script 배포 후 받은 웹 앱 URL을 따옴표 안에 붙여넣기
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwbjG70kQqrnGGoi8xrp7jGvWLuPQboj1PjeznbSGsfAHI-JuQNkQuxnmPLjk2b7MUQ/exec';
   // ▼ 3기 1주차 시작일 (이 날짜 기준으로 주차가 자동 선택돼요)
-  const START_DATE = '2026-12-07';
+  const START_DATE = '2026-11-30';
   const WEEKS = 4, GOAL = 3;
 
   const CHECKS = ['공감대가 형성될까?','사람들이 궁금해할까?','가장 중요한 포인트가 분명할까?','저장·공유하고 싶을까?','나만 말할 수 있는 이야기일까?','보고 나서 행동하게 만들까?'];
@@ -306,8 +310,10 @@ footer a{color:var(--navy);font-weight:700}
     const all = data.people.map(p => ({nick:p.nick, total:p.reels.reduce((s,n)=>s+n,0), best:Math.max(...p.reels)})).filter(p => p.total > 0)
       .sort((a, b) => b.total - a.total || a.nick.localeCompare(b.nick, 'ko'));
     let rank = 0, prev = -1;
-    const rows = all.map((p, i) => { if (p.total !== prev) { rank = i + 1; prev = p.total; } return {...p, rank}; }).filter(p => p.rank <= 10);
-    $('#rank').innerHTML = rows.length ? rows.map(p => `<li class="${p.rank<=3?'top':''}"><span class="no">${p.rank<=3?medal[p.rank-1]:p.rank}</span><span class="nm">${esc(p.nick)}${TITLE(p.best) && p.best >= 4 ? `<span class="badge ${TITLE(p.best)[1]}">${TITLE(p.best)[0]}</span>` : ''}</span><span class="ct">${p.total}개</span></li>`).join('')
+    let dr = 0;
+    const rows = all.map((p, i) => { if (p.total !== prev) { rank = i + 1; dr++; prev = p.total; } return {...p, rank, dr}; }).filter(p => p.rank <= 10);
+    const DEG = [['박사','phd'],['석사','ms'],['학사','ba']];
+    $('#rank').innerHTML = rows.length ? rows.map(p => `<li class="${p.rank<=3?'top':''}"><span class="no">${p.rank<=3?medal[p.rank-1]:p.rank}</span><span class="nm">${esc(p.nick)}${p.dr <= 3 ? `<span class="badge ${DEG[p.dr-1][1]}">${DEG[p.dr-1][0]}</span>` : ''}</span><span class="ct">${p.total}개</span></li>`).join('')
       : '<li class="empty" style="display:block;border:0">아직 랭킹이 없어요</li>';
   }
   function render(){
@@ -319,6 +325,10 @@ footer a{color:var(--navy);font-weight:700}
       .sort((a, b) => D(b) - D(a) || b.reels[i] - a.reels[i] || a.nick.localeCompare(b.nick, 'ko'));
     const wins = list.filter(p => D(p) >= GOAL).length;
     $('#s-win').textContent = wins + '명'; $('#s-wl').textContent = week + '주차 성공'; $('#s-all').textContent = list.length + '명';
+    const hn = (min, max) => list.filter(p => p.reels[i] >= min && p.reels[i] < max).sort((a, b) => b.reels[i] - a.reels[i] || a.nick.localeCompare(b.nick, 'ko')).map(p => `${esc(p.nick)}(${p.reels[i]})`);
+    const gov = hn(6, 1e9), hon = hn(4, 6);
+    $('#honors').hidden = !list.length;
+    $('#honors').innerHTML = `<div><b>👮 ${week}주차 릴스공무원</b> · ${gov.length ? gov.join(', ') : '<span class="none">아직 없어요</span>'}</div><div><b>🎓 ${week}주차 우등생</b> · ${hon.length ? hon.join(', ') : '<span class="none">아직 없어요</span>'}</div>`;
     if (!list.length) { $('#people').innerHTML = '<li class="empty" style="display:block;border:0">아직 제출이 없어요. 첫 번째 주인공이 되어주세요!</li>'; return; }
     $('#people').innerHTML = list.map(p => {
       const n = D(p), win = n >= GOAL;
