@@ -43,6 +43,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .mine ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.mine li{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
 .mine li .w{font-weight:800;white-space:nowrap}.mine li a{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;font-size:13px}
 .mine li button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font-weight:800;cursor:pointer;white-space:nowrap}.mine li button:disabled{opacity:.5}
+.mine li.wk-h{border:0;background:none;padding:8px 2px 0;font-weight:800;font-size:14px;color:var(--navy)}.mine li.wk-h:first-child{padding-top:0}
 .mine-note{font-size:12px;color:#777;margin:10px 0 0;line-height:1.5}
 .msg.ok{background:#E8F6EE}.msg.err{background:#FDECEA;color:var(--err)}
 .msg .bar{margin-top:10px}
@@ -120,7 +121,7 @@ footer a{color:var(--navy);font-weight:700}
     <div class="mine" id="mine" hidden>
       <h3>내가 제출한 릴스</h3>
       <ul id="mine-list"></ul>
-      <p class="mine-note">잘못 올렸다면 🗑 삭제를 눌러주세요. 이 폰(브라우저)에서 제출한 릴스만 보여요. 다른 기기에서 낸 건 신디에게 말해주세요!</p>
+      <p class="mine-note">위에서 닉네임을 고르면 어느 폰·브라우저에서든 그동안 낸 릴스가 다 보여요. 🗑 삭제는 그 릴스를 제출한 폰(브라우저)에서만 할 수 있어요.</p>
     </div>
   </section>
 
@@ -207,7 +208,7 @@ footer a{color:var(--navy);font-weight:700}
   async function loadNames(){
     try {
       const r = DEMO ? SAMPLE_NAMES() : await (await fetch(STATUS_URL())).json();
-      if (r.ok) { if (!DEMO) data = r; r.people.forEach(p => { if (p.insta) INSTA[p.nick] = p.insta; }); fillPicks(r.people.filter(p => p.member || !r.people.some(q => q.member)).map(p => p.nick).sort((a, b) => a.localeCompare(b, 'ko'))); }
+      if (r.ok) { if (!DEMO) { data = r; window.__st = r; } r.people.forEach(p => { if (p.insta) INSTA[p.nick] = p.insta; }); fillPicks(r.people.filter(p => p.member || !r.people.some(q => q.member)).map(p => p.nick).sort((a, b) => a.localeCompare(b, 'ko'))); renderMine(); }
     } catch (e) { fillPicks([]); }
   }
 
@@ -250,7 +251,7 @@ footer a{color:var(--navy);font-weight:700}
       try {
         const r = await send(d);
         if (!r.ok) { say(msg, 'err', esc(r.error || '제출하지 못했어요')); return; }
-        if (type === 'reels' && r.token) addMine({ link: d.link, token: r.token, week: r.week, ts: Date.now() });
+        if (type === 'reels' && r.token) addMine({ link: d.link, token: r.token, week: r.week, ts: Date.now() }); if (type === 'reels') refreshMine();
         store.set('rtg-nick', d.nick.trim()); store.set('rtg-insta', d.insta.trim());
         ['#r-','#h-'].forEach(p => { $(p+'insta').value = d.insta.trim(); });
         if (type === 'reels') {
@@ -273,11 +274,24 @@ footer a{color:var(--navy);font-weight:700}
   function getMine(){ try { return JSON.parse(store.get(MYKEY) || '[]'); } catch(e) { return []; } }
   function setMine(a){ store.set(MYKEY, JSON.stringify(a.slice(-60))); renderMine(); }
   function addMine(x){ setMine(getMine().concat([x])); }
+  const linkKey = u => { const m = String(u || '').match(/instagram\.com\/(?:[\w.]+\/)?(?:share\/)?(?:reels?|p)?\/?([\w-]{6,})/i); return m ? m[1] : String(u || '').split('?')[0]; };
+  function pickedNick(){ const sel = $('#r-pick'), inp = $('#r-nick'); const v = sel && sel.value && sel.value !== OTHER ? sel.value : (inp ? inp.value.trim() : ''); return v; }
   function renderMine(){
-    const a = getMine(), box = $('#mine'); if (!box) return;
-    box.hidden = !a.length;
-    $('#mine-list').innerHTML = a.slice().reverse().map(x => `<li><span class="w">${x.week}주차</span><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.link.replace(/^https?:\/\/(www\.)?/, ''))}</a><button type="button" data-t="${esc(x.token)}">🗑 삭제</button></li>`).join('');
+    const box = $('#mine'); if (!box) return;
+    const local = getMine(), nick = pickedNick(), st = window.__st;
+    const p = st && nick ? st.people.find(q => q.nick === nick) : null;
+    let items;
+    if (p && p.links) items = p.links.map(([w, link, d]) => { const m = local.find(x => linkKey(x.link) === linkKey(link)); return { week: w, link, d, token: m && m.token }; }).reverse();
+    else items = local.slice().reverse();
+    box.hidden = !items.length;
+    const h = box.querySelector('h3'); if (h) h.textContent = p ? nick + '님이 제출한 릴스 (' + items.length + '개)' : '내가 제출한 릴스';
+    const weeks = [...new Set(items.map(x => +x.week))].sort((m, n) => n - m);
+    const li = x => `<li><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(String(x.link).replace(/^https?:\/\/(www\.)?/, ''))}</a>${x.token ? `<button type="button" data-t="${esc(x.token)}">🗑 삭제</button>` : ''}</li>`;
+    $('#mine-list').innerHTML = weeks.map(w => { const g = items.filter(x => +x.week === w); return `<li class="wk-h">${w}주차 · ${g.length}개</li>` + g.map(li).join(''); }).join('');
   }
+  async function refreshMine(){ if (DEMO) return renderMine(); try { const r = await (await fetch(STATUS_URL())).json(); if (r.ok) window.__st = r; } catch (e) {} renderMine(); }
+  document.querySelectorAll('.pick').forEach(sel => sel.addEventListener('change', () => setTimeout(renderMine, 0)));
+  { const inp = $('#r-nick'); if (inp) inp.addEventListener('input', () => renderMine()); }
   $('#mine-list').addEventListener('click', async e => {
     const b = e.target.closest('button[data-t]'); if (!b) return;
     const x = getMine().find(m => m.token === b.dataset.t); if (!x) return;
@@ -285,7 +299,7 @@ footer a{color:var(--navy);font-weight:700}
     b.disabled = true; b.textContent = '삭제 중…';
     try {
       const r = await send({ type: 'delete', track: IS_HABIT ? 'habit' : '', link: x.link, token: x.token });
-      if (r.ok || r.gone) { setMine(getMine().filter(m => m.token !== x.token)); say($('#m-reels'), 'ok', '🗑 삭제했어요. 다시 올릴 릴스가 있으면 제출해주세요!'); data = null; }
+      if (r.ok || r.gone) { setMine(getMine().filter(m => m.token !== x.token)); refreshMine(); say($('#m-reels'), 'ok', '🗑 삭제했어요. 다시 올릴 릴스가 있으면 제출해주세요!'); data = null; }
       else { say($('#m-reels'), 'err', esc(r.error || '삭제하지 못했어요')); b.disabled = false; b.textContent = '🗑 삭제'; }
     } catch (err) { say($('#m-reels'), 'err', '연결이 잠깐 끊겼어요. 잠시 후 다시 눌러주세요'); b.disabled = false; b.textContent = '🗑 삭제'; }
   });
@@ -308,7 +322,7 @@ footer a{color:var(--navy);font-weight:700}
   async function loadStatus(){
     if (DEMO) { data = SAMPLE; return render(); }
     const timer = setTimeout(() => { if (!data) $('#people').innerHTML = '<li class="note" style="display:block;border:0">현황을 아직 못 불러왔어요. 잠시 후 다시 열어주세요</li>'; }, 10000);
-    try { const r = await (await fetch(STATUS_URL())).json(); if (r.ok) { data = r; render(); } }
+    try { const r = await (await fetch(STATUS_URL())).json(); if (r.ok) { data = r; window.__st = r; render(); renderMine(); } }
     catch (e) { $('#people').innerHTML = '<li class="note" style="display:block;border:0">현황을 불러오지 못했어요</li>'; }
     finally { clearTimeout(timer); }
   }
